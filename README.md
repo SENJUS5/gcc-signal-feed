@@ -52,6 +52,7 @@ Built as a prototype for Flexiple's GCC sales team, with a lighter view for job 
 - **AI scores are capped by rules.** Strength follows a written rubric (in [lib/prompts.py](lib/prompts.py)), and [scripts/rescore.py](scripts/rescore.py) caps scores the AI over-rates. For example, global layoff news with no India number is capped at 3. Changes are logged with the old score.
 - **Each event appears once.** The same news usually comes from 2–3 articles. Signals for the same company within 14 days form one card that lists all its sources.
 - **Extraction runs offline.** The live site only reads the database. The Ask box is the only live AI call, and its answers are cached.
+- **The Ask box never leaves a visitor stuck.** The AI gets a fixed time budget (about 22 seconds across every model and retry). If it is slow or busy, the page shows the top 5 articles the search found instead, with publisher, date and link — the quota is only mentioned when it really is used up. If a structured-output (JSON schema) call fails, the same model is asked once more for plain JSON; the answer still goes through every citation and quote check. The three example questions have answers saved by [scripts/save_example_answers.py](scripts/save_example_answers.py), produced by this same pipeline and its checks, so they appear at once labelled "Saved answer" with the data date.
 
 ## Run it locally
 
@@ -73,7 +74,7 @@ To build the database from scratch: `python scripts/neon_setup.py` creates the t
 
 - **Small, hand-picked coverage.** 21 companies and 41 articles from mid-July to early October 2026, giving 57 signals in 22 events. This is a prototype dataset, not a full market scan.
 - **Free-tier AI quotas.**
-  - Gemini allows about 20 requests per model per day. The app falls back from gemini-3.8-flash to 3.5-flash to 3.5-flash-lite, and if all are used up, the Ask box shows a friendly message (the other views keep working).
+  - Gemini allows about 20 requests per model per day. The app falls back from gemini-3.8-flash to 3.5-flash to 3.5-flash-lite, then to plain-JSON mode, and finally to showing the articles the search found. The other views never call the AI, so they keep working regardless.
   - Voyage's free tier, without a payment method, allows only 3 searches per minute. Adding a card raises this; the free tokens still apply.
 - **The two views share one database role.** The website connects as `gcc_readonly`, which can only read, so nothing on the site can change the data. But that one role reads all three tables, so anyone holding the connection string could query them directly and see strength scores the job seeker view hides. A production version would serve each audience through its own API, tied to a real login.
 - **AI scores are only partly checked.** Evidence, headcounts, cities and numbers are verified in code. Strength scores and summaries are AI-written and only rule-capped, so a few summaries were corrected by hand (recorded in `scripts/manual_corrections.py`).

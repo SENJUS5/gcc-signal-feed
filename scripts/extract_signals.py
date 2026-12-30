@@ -109,9 +109,10 @@ def log_drop(row: dict) -> None:
 # Gemini call: model fallback + retries live in lib/gemini.py (shared with the Ask box)
 # ---------------------------------------------------------------------------
 def call_gemini(prompt: str) -> tuple[Extraction, str]:
+    # gemini.parse handles both JSON modes: structured output, or the plain-JSON retry
+    # used when structured output fails.
     resp, model = gemini.generate(prompt, schema=Extraction)
-    parsed = resp.parsed if isinstance(resp.parsed, Extraction) else Extraction.model_validate_json(resp.text)
-    return parsed, model
+    return gemini.parse(resp, Extraction), model
 
 
 def process_article(art: dict) -> tuple[int, int]:

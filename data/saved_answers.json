@@ -1,0 +1,214 @@
+{
+  "data_date": "2026-10-09",
+  "generated_at": "2026-12-30T12:00:30+00:00",
+  "answers": {
+    "which companies are hiring in hyderabad?": {
+      "found": true,
+      "points": [
+        {
+          "text": "JLL plans to hire around 1,600 professionals for its new Global Capability Centre in Hyderabad.",
+          "citations": [
+            1
+          ],
+          "quote": "JLL has opened a new 1.2 lakh sq ft Global Capability Centre (GCC) in Hyderabad’s Financial District and plans to hire around 1,600 professionals"
+        },
+        {
+          "text": "DoorDash will create 3,000 jobs in Hyderabad through its global technology hub.",
+          "citations": [
+            3
+          ],
+          "quote": "DoorDash will create 3,000 jobs in India over the next two years through a global technology hub it opened in Hyderabad, Telangana, the state government said."
+        }
+      ],
+      "cited": [
+        1,
+        3
+      ],
+      "dropped": [
+        {
+          "text": "Billtrust is building a 1,000-member team in Hyderabad over three years.",
+          "reason": "quote not found in the cited article"
+        }
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "url": "https://www.peoplematters.in/news/business/jll-expands-india-operations-with-new-hyderabad-gcc-and-1600-hiring-plan-51325",
+          "title": "JLL expands India operations with new Hyderabad GCC and 1,600 hiring plan",
+          "publisher": "People Matters",
+          "published_at": "2026-08-10"
+        },
+        {
+          "n": 2,
+          "url": "https://www.jll.com/en-in/newsroom/jll-inaugrates-120000-sq-ft-gcc-in-hyderabad",
+          "title": "JLL inaugrates 120,000 sq. ft GCC in Hyderabad",
+          "publisher": "JLL Newsroom",
+          "published_at": "2026-08-06"
+        },
+        {
+          "n": 3,
+          "url": "https://www.businesstoday.in/jobs/story/doordash-to-create-3000-jobs-at-global-tech-hub-in-telangana-558828-2026-09-30",
+          "title": "DoorDash to create 3,000 jobs at global tech hub in Telangana - BusinessToday",
+          "publisher": "Business Today",
+          "published_at": "2026-09-30"
+        },
+        {
+          "n": 4,
+          "url": "https://yourstory.com/2026/09/doordash-first-india-office-hyderabadscale-tech-support-team-3000",
+          "title": "DoorDash opens first India office in Hyderabad, plans to scale tech, support team to 3,000",
+          "publisher": "YourStory",
+          "published_at": "2026-09-30"
+        },
+        {
+          "n": 5,
+          "url": "https://businessnewsthisweek.com/business/d-sridhar-babu-it-minister-inaugurates-billtrusts-new-global-capability-centre-in-hyderabad-anchoring-inr-450-crore-investment-and-commitment-to-build-a-1000-member-team-in-three-years/",
+          "title": "D.Sridhar Babu, IT Minister, inaugurates Billtrust’s new Global Capability Centre in Hyderabad, anchoring INR 450 crore investment and commitment to build a 1,000-member team in three years",
+          "publisher": "Business News This Week",
+          "published_at": "2026-09-28"
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "ai_status": "ok",
+      "data_date": "2026-10-09",
+      "generated_at": "2026-12-30T12:00:30+00:00"
+    },
+    "which gccs opened in pune recently?": {
+      "found": true,
+      "points": [
+        {
+          "text": "Autodesk inaugurated a new office in Pune to expand its engineering presence and India operations.",
+          "citations": [
+            1
+          ],
+          "quote": "Design and engineering software major Autodesk has inaugurated a new office in Pune, marking a fresh investment in one of the company’s key engineering and technology centres in India."
+        },
+        {
+          "text": "Litmos opened a new office in Pune as a strategic investment to build an engineering community.",
+          "citations": [
+            2
+          ],
+          "quote": "Litmos, a global learning acceleration platform, has marked an important milestone with the opening of its new office in Pune, India."
+        },
+        {
+          "text": "thyssenkrupp Automotive Technology inaugurated a new Global Capability Center in Pune.",
+          "citations": [
+            5
+          ],
+          "quote": "thyssenkrupp Automotive Technology has officially inaugurated its new Global Capability Center (GCC) in Pune, India, marking the next step in the expansion of its global research and development network."
+        }
+      ],
+      "cited": [
+        1,
+        2,
+        5
+      ],
+      "dropped": [],
+      "sources": [
+        {
+          "n": 1,
+          "url": "https://gcc.economictimes.indiatimes.com/news/workplace-transformation/autodesk-expands-gcc-in-pune-deepens-india-engineering-footprint/134737997",
+          "title": "Autodesk expands GCC in Pune, deepens India engineering footprint",
+          "publisher": "ET GCC World",
+          "published_at": "2026-10-06"
+        },
+        {
+          "n": 2,
+          "url": "https://www.punekarnews.in/?p=243947",
+          "title": "Litmos Strengthens Global Technology Strategy with New Office in Pune - Punekar News",
+          "publisher": "Punekar News",
+          "published_at": "2026-09-04"
+        },
+        {
+          "n": 3,
+          "url": "https://www.litmos.com/blog/articles/litmos-strengthens-global-technology-strategy-with-new-office-in-pune/",
+          "title": "Litmos Strengthens Global Technology Strategy with New Office in Pune",
+          "publisher": "Litmos Blog",
+          "published_at": "2026-09-01"
+        },
+        {
+          "n": 4,
+          "url": "https://www.deccanchronicle.com/southern-states/telangana/jll-opens-12-lakh-sq-ft-gcc-in-hyderabad-telangana-logs-150-gccs-15-lakh-jobs-in-20-months-1977194",
+          "title": "JLL Opens 1.2 Lakh Sq Ft GCC in Hyderabad; Telangana Logs 150 GCCs, 1.5 Lakh Jobs in 20 Months",
+          "publisher": "Deccan Chronicle",
+          "published_at": "2026-08-07"
+        },
+        {
+          "n": 5,
+          "url": "https://www.tribuneindia.com/news/advanced-chassis/thyssenkrupp-automotive-technology-inaugurates-new-global-capability-center-in-pune",
+          "title": "thyssenkrupp Automotive Technology inaugurates new Global Capability Center in Pune - The Tribune",
+          "publisher": "The Tribune (ANI)",
+          "published_at": "2026-10-09"
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "ai_status": "ok",
+      "data_date": "2026-10-09",
+      "generated_at": "2026-12-30T12:00:30+00:00"
+    },
+    "any layoffs in bengaluru?": {
+      "found": true,
+      "points": [
+        {
+          "text": "PayPal experienced layoffs affecting its Bengaluru center as part of broader job cuts across its India operations.",
+          "citations": [
+            1
+          ],
+          "quote": "The job losses span PayPal’s three India centres in Chennai, Bengaluru and Hyderabad"
+        },
+        {
+          "text": "Visa implemented layoffs that impacted employees at its technology center in Bengaluru.",
+          "citations": [
+            2
+          ],
+          "quote": "around 500 employees at Visa's technology centre in Bengaluru were laid off as part of the restructuring"
+        }
+      ],
+      "cited": [
+        1,
+        2
+      ],
+      "dropped": [],
+      "sources": [
+        {
+          "n": 1,
+          "url": "https://thesouthfirst.com/business-tech/we-didnt-get-any-prior-notice-paypal-lays-off-hundreds-of-employees-over-call-in-india/",
+          "title": "'We didn't get any prior notice': PayPal lays off hundreds of employees over call in India",
+          "publisher": "The South First",
+          "published_at": "2026-09-03"
+        },
+        {
+          "n": 2,
+          "url": "https://www.outlookbusiness.com/amp/story/corporate/visa-cuts-2600-jobs-in-ai-overhaul-bengaluru-among-key-hubs-hit",
+          "title": "Visa Cuts 2,600 Jobs in AI Overhaul; Bengaluru Among Key Hubs Hit – Outlook Business",
+          "publisher": "Outlook Business",
+          "published_at": "2026-08-05"
+        },
+        {
+          "n": 3,
+          "url": "https://businesstoday.in/latest/corporate/story/visas-ai-layoffs-hit-india-hard-why-even-top-performers-may-no-longer-be-safe-at-work-547578-2026-08-06",
+          "title": "Visa's AI layoffs hit India hard: Why even top performers may no longer be safe at work - BusinessToday",
+          "publisher": "Business Today",
+          "published_at": "2026-08-06"
+        },
+        {
+          "n": 4,
+          "url": "https://www.businesstoday.in/technology/news/story/paypal-cuts-600-jobs-in-india-as-part-of-its-cost-cutting-restructuring-measures-553037-2026-09-03",
+          "title": "PayPal cuts 220 jobs in India as part of its cost cutting, restructuring measures - BusinessToday",
+          "publisher": "Business Today",
+          "published_at": "2026-09-03"
+        },
+        {
+          "n": 5,
+          "url": "https://www.hrkatha.com/news/layoff/servicenow-restructures-hundreds-of-jobs-cut/",
+          "title": "ServiceNow restructures, hundreds of jobs cut",
+          "publisher": "HR Katha",
+          "published_at": "2026-07-30"
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "ai_status": "ok",
+      "data_date": "2026-10-09",
+      "generated_at": "2026-12-30T12:00:30+00:00"
+    }
+  }
+}

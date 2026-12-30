@@ -19,8 +19,8 @@ import streamlit as st
 import voyageai
 from dotenv import load_dotenv
 
-from lib import db, gemini
-from lib.ask import NOT_FOUND, ask
+from lib import db
+from lib.ask import NOT_FOUND, ask, normalise, saved_answer
 from lib.company_check import (CLOSED_MEANING, MEANING, closed_on, direction, find_company,
                                not_verified_note, parent_line,
                                people_lines)
@@ -121,6 +121,9 @@ div[data-testid="stMetricValue"] {font-size: 1.6rem; font-weight: 650;}
     background: #E6F1FB; border-radius: 4px; padding: 0 0.3rem; margin-left: 0.15rem;
     text-decoration: none; vertical-align: 2px;}
 .notfound {font-size: 1rem; color: #5B6472;}
+.savedtag {display: inline-block; background: #EEF0FD; color: #4338CA; font-size: 0.7rem;
+    font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; padding: 0.12rem 0.5rem;
+    border-radius: 4px; margin-bottom: 0.6rem;}
 .srclist {margin-top: 0.4rem;}
 .srcrow {font-size: 0.87rem; padding: 0.3rem 0; border-bottom: 1px solid #F0F2F5;}
 .srcrow .num {display: inline-block; width: 1.8rem; font-weight: 700; color: #1F4E79;}
@@ -412,11 +415,22 @@ EXAMPLE_QUESTIONS = [
 ]
 
 
+class AnswerUnavailable(Exception):
+    """The AI couldn't answer. Carries the result so the page can show its articles."""
+
+    def __init__(self, result: dict):
+        super().__init__(result["ai_status"])
+        self.result = result
+
+
 @st.cache_data(ttl=24 * 3600, show_spinner=False)
 def cached_answer(question: str) -> dict:
     """Same question (after tidying) -> same answer, without spending free-tier quota.
-    Errors aren't cached, so a quota failure is retried next time."""
-    return ask(question)
+    Raising on an AI failure keeps it out of the cache, so the next visitor tries again."""
+    result = ask(question)
+    if result["ai_status"] != "ok":
+        raise AnswerUnavailable(result)
+    return result
 
 
 def _set_question(q: str) -> None:
@@ -424,10 +438,29 @@ def _set_question(q: str) -> None:
     st.session_state["ask_go"] = True
 
 
-def render_answer(result: dict) -> None:
-    sources = {s["n"]: s for s in result["sources"]}
+def source_rows(sources: list[dict], cited: list[int], dim_uncited: bool) -> str:
+    """One row per article: number, publisher, date, headline as a link."""
+    rows = []
+    for s in sources:
+        used = s["n"] in cited
+        faded = dim_uncited and not used
+        when = f" · {date.fromisoformat(s['published_at']):%d %b %Y}" if s["published_at"] else ""
+        rows.append(f'<div class="srcrow{" unused" if faded else ""}">'
+                    f'<span class="num">[{s["n"]}]</span><b>{esc(s["publisher"] or "Source")}</b>{when} · '
+                    f'<a href="{esc(s["url"])}" target="_blank">{esc(s["title"])}</a>'
+                    f'{" · not cited" if faded else ""}</div>')
+    return f'<div class="srclist">{"".join(rows)}</div>'
+
+
+def render_answer(result: dict, saved: bool = False) -> None:
     with st.container(border=True):
+        if saved:
+            when = result.get("saved_data_date")
+            as_of = f" · data as of {date.fromisoformat(when):%d %b %Y}" if when else ""
+            st.markdown(f'<div class="savedtag">Saved answer{esc(as_of)}</div>', unsafe_allow_html=True)
         if result["found"]:
+            sources = {s["n"]: s for s in result["sources"]}
+
             def chips(nums):
                 return "".join(f'<a class="cite" href="{esc(sources[n]["url"])}" target="_blank">{n}</a>'
                                for n in nums)
@@ -443,15 +476,25 @@ def render_answer(result: dict) -> None:
 
         if result["sources"]:
             label = "Sources" if result["found"] else "Closest articles searched"
-            rows = []
-            for s in result["sources"]:
-                used = s["n"] in result["cited"]
-                when = f" · {date.fromisoformat(s['published_at']):%d %b %Y}" if s["published_at"] else ""
-                rows.append(f'<div class="srcrow{"" if used or not result["found"] else " unused"}">'
-                            f'<span class="num">[{s["n"]}]</span><b>{esc(s["publisher"] or "Source")}</b>{when} · '
-                            f'<a href="{esc(s["url"])}" target="_blank">{esc(s["title"])}</a>'
-                            f'{"" if used or not result["found"] else " · not cited"}</div>')
-            st.markdown(f'**{label}**<div class="srclist">{"".join(rows)}</div>', unsafe_allow_html=True)
+            st.markdown(f'**{label}**' + source_rows(result["sources"], result["cited"], result["found"]),
+                        unsafe_allow_html=True)
+
+
+def render_articles_only(result: dict) -> None:
+    """The AI couldn't answer in time. Show what the search found, which is still useful."""
+    quota_used_up = result["ai_status"] == "quota"
+    lead = ("The AI has used up today's free quota, so here are the most relevant articles we found."
+            if quota_used_up else
+            "The AI is slow right now, so here are the most relevant articles we found.")
+    with st.container(border=True):
+        st.markdown(f'<div class="notfound">{esc(lead)}</div>', unsafe_allow_html=True)
+        if result["sources"]:
+            st.markdown(source_rows(result["sources"], cited=[], dim_uncited=False),
+                        unsafe_allow_html=True)
+        else:
+            st.caption("No articles matched this question either.")
+        st.caption("Ask again in a minute to get the written answer."
+                   if not quota_used_up else "The written answer comes back when the quota resets.")
 
 
 def ask_view() -> None:
@@ -470,13 +513,22 @@ def ask_view() -> None:
 
     question = " ".join((st.session_state.get("ask_q") or "").split())
     if (submitted or st.session_state.pop("ask_go", False)) and question:
+        # The example questions have a saved answer: real, already checked, shown at once.
+        saved = saved_answer(question)
+        if saved:
+            render_answer(saved, saved=True)
+            st.caption("Saved from a previous run of the same pipeline, with the same checks. "
+                       "Ask anything else to run it live.")
+            st.markdown('<div class="disclaimer">Answers are AI-written from public news articles and '
+                        "checked for citations. Always open the source to confirm.</div>",
+                        unsafe_allow_html=True)
+            return
         try:
             with st.spinner("Searching the news and writing an answer…"):
-                result = cached_answer(question.lower().rstrip("?") + "?")
+                result = cached_answer(normalise(question))
             render_answer(result)
-        except gemini.GeminiUnavailable:
-            st.info("The AI has used up today's free quota. Please try again later. "
-                    "The Sales view and Company Check still work.")
+        except AnswerUnavailable as e:
+            render_articles_only(e.result)      # AI too slow or out of quota: show the articles
         except voyageai.error.RateLimitError:
             st.info("Lots of questions right now (the free search tier allows a few per minute). "
                     "Please wait a minute and ask again.")

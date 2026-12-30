@@ -14,9 +14,20 @@ Flow:
          (stops "has an office in Bengaluru" turning into "cut jobs in Bengaluru")
        - statements about the same company are merged
      Statements that fail are dropped. Nothing left -> "Not found in our tracked news."
+
+The AI gets a fixed time budget (AI_BUDGET_S). If it is too slow or unavailable, ask()
+does not raise: it returns the same shape with ai_status set, so the page can still show
+the articles the search found. ai_status is "ok", "slow" (AI failed or ran out of time)
+or "quota" (the daily free quota really is used up).
+
+Answers to the three example questions are saved to data/saved_answers.json by
+scripts/save_example_answers.py, so the demo shows a real, already-checked answer at
+once. They are produced by the same pipeline and the same checks, never written by hand.
 """
 
+import json
 import re
+from pathlib import Path
 
 from pydantic import BaseModel
 
@@ -28,6 +39,10 @@ from lib.textcheck import numbers_in, sentence_around
 TOP_K = 5
 MAX_ARTICLE_CHARS = 3500      # per article sent to Gemini: keeps the prompt small for the free tier
 NOT_FOUND = "Not found in our tracked news."
+AI_BUDGET_S = 22              # the whole Gemini call. Search runs before it; the page shows
+                              # the articles well inside 30 seconds either way.
+PER_TRY_TIMEOUT_S = 12        # one attempt; the budget decides how many attempts fit
+SAVED_FILE = Path(__file__).resolve().parents[1] / "data" / "saved_answers.json"
 _CITY_RE = re.compile(r"\b(" + "|".join(CITY_NAMES) + r")\b", re.I)
 
 ASK_PROMPT = """\
@@ -137,17 +152,58 @@ def check_points(points: list[Point], articles: dict[int, dict]) -> tuple[list[d
     return list(kept.values()), dropped
 
 
-def ask(question: str) -> dict:
-    """Returns {found, points, cited, dropped, sources, model}. Raises gemini.GeminiUnavailable."""
+def normalise(question: str) -> str:
+    """One spelling for the same question, so saved answers and the cache both match."""
+    return " ".join(question.lower().rstrip("?").split()) + "?"
+
+
+def load_saved() -> dict:
+    """Answers saved by scripts/save_example_answers.py. Missing file -> no saved answers."""
+    try:
+        return json.loads(SAVED_FILE.read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {"data_date": None, "answers": {}}
+
+
+def saved_answer(question: str) -> dict | None:
+    """The saved answer for this question, with the data date it was produced from.
+    Each answer carries its own date (runs happen on different days); the file's
+    top-level date is the fallback for answers saved before that was recorded."""
+    saved = load_saved()
+    answer = saved.get("answers", {}).get(normalise(question))
+    if not answer:
+        return None
+    return {**answer, "saved_data_date": answer.get("data_date") or saved.get("data_date")}
+
+
+def ask(question: str, budget_s: int = AI_BUDGET_S) -> dict:
+    """Returns {found, points, cited, dropped, sources, model, ai_status}.
+
+    Never raises for an AI problem: ai_status says what happened, so the page can fall
+    back to showing the articles the search found.
+      "ok"    an answer was produced (found may still be False: the news doesn't say)
+      "slow"  the AI timed out, was busy, or the time budget ran out
+      "quota" every model's daily free quota really is used up
+    """
     articles = search(question)
     sources = [{k: a[k] for k in ("n", "url", "title", "publisher", "published_at")} for a in articles]
-    not_found = {"found": False, "points": [], "cited": [], "dropped": [], "sources": sources, "model": None}
+    base = {"found": False, "points": [], "cited": [], "dropped": [], "sources": sources,
+            "model": None, "ai_status": "ok"}
     if not articles:
-        return not_found
+        return base
 
     prompt = ASK_PROMPT.format(question=question, articles=_format_articles(articles))
-    resp, model = gemini.generate(prompt, schema=Answer, waits=[], timeout_s=20)
-    result = resp.parsed if isinstance(resp.parsed, Answer) else Answer.model_validate_json(resp.text)
+    try:
+        resp, model = gemini.generate(prompt, schema=Answer, waits=[],
+                                      timeout_s=PER_TRY_TIMEOUT_S, budget_s=budget_s)
+    except gemini.AllModelsExhausted:
+        return {**base, "ai_status": "quota"}
+    except gemini.GeminiUnavailable:
+        return {**base, "ai_status": "slow"}
+    try:
+        result = gemini.parse(resp, Answer)
+    except Exception:
+        return {**base, "ai_status": "slow"}       # unreadable JSON: treat it as no answer
 
     names = {g["id"]: g["name"] for g in db.query("select id, name from gccs")}
     # Headline + body: Gemini sees both, so a quote from the headline is a real quote too.
@@ -155,7 +211,7 @@ def ask(question: str) -> dict:
                  for a in articles}
     kept, dropped = check_points(result.points, by_number) if result.found else ([], [])
     if not kept:
-        return {**not_found, "dropped": dropped, "model": model}
+        return {**base, "dropped": dropped, "model": model}
     cited = sorted({c for p in kept for c in p["citations"]})
-    return {"found": True, "points": kept, "cited": cited, "dropped": dropped, "sources": sources, "model": model}
-
+    return {"found": True, "points": kept, "cited": cited, "dropped": dropped,
+            "sources": sources, "model": model, "ai_status": "ok"}
