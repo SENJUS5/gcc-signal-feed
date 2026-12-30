@@ -38,6 +38,7 @@ For the prototype, a simple toggle between the two views is enough. No real logi
 ## 5. Tech stack (all Python, I'm not strong in JavaScript)
 - Website: Streamlit, deployed on Streamlit Community Cloud for a free live link
 - Database: Supabase (Postgres + pgvector)
+- UPDATE (30 Dec 2026): the database moved from Supabase to Neon Postgres. Same tables and pgvector; the app now uses psycopg with NEON_READONLY_URL (read-only role), and the scripts use NEON_DATABASE_URL. See README and sql/neon/.
 - AI: Gemini API free tier (key from Google AI Studio). No paid APIs, and no Anthropic API key. Use Gemini to read news articles and pull out structured signals, and for the Ask box. Backup if Gemini hits its limit: Ollama on my laptop, for article reading only.
 - Signal extraction runs once on my laptop and saves results to Supabase. The live website only reads from Supabase. Only the Ask box calls the AI live.
 - Handle free-tier rate limits: add retries with a short wait, and don't re-process articles already done.
