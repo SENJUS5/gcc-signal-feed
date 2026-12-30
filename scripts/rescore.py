@@ -26,7 +26,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from lib.db import get_client   # noqa: E402
+from lib import db   # noqa: E402
 
 LOG = ROOT / "data" / "rescore_log.csv"
 
@@ -56,18 +56,19 @@ def cap_for(s: dict) -> tuple[int, list[str]]:
 
 
 def main() -> None:
-    db = get_client(write=True)
-    signals = (db.table("signals")
-                 .select("id,signal_type,strength,headcount,evidence,gccs(name)")
-                 .execute().data)
+    signals = db.query("""
+        select s.id, s.signal_type, s.strength, s.headcount, s.evidence, g.name as company
+        from signals s
+        join gccs g on g.id = s.gcc_id
+    """, write=True)
     before = Counter(s["strength"] for s in signals)
 
     changes = []
     for s in signals:
         cap, rules = cap_for(s)
         if s["strength"] > cap:
-            db.table("signals").update({"strength": cap}).eq("id", s["id"]).execute()
-            changes.append({"signal_id": s["id"], "company": s["gccs"]["name"],
+            db.execute("update signals set strength = %s where id = %s", (cap, s["id"]))
+            changes.append({"signal_id": s["id"], "company": s["company"],
                             "signal_type": s["signal_type"], "old": s["strength"], "new": cap,
                             "rule": "; ".join(rules)})
             s["strength"] = cap

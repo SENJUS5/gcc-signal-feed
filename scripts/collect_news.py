@@ -1,5 +1,5 @@
 """
-collect_news.py: Step 2. Load companies and news articles into Supabase.
+collect_news.py: Step 2. Load companies and news articles into the database.
 
   1. Upsert every company in data/gccs.csv into the gccs table.
   2. For every URL in data/article_urls.csv:
@@ -20,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from lib.db import get_client          # noqa: E402
+from lib import db                     # noqa: E402
 from lib.fetch import load_article     # noqa: E402
 
 DATA = ROOT / "data"
@@ -32,7 +32,7 @@ def read_csv(name: str) -> list[dict]:
         return list(csv.DictReader(f))
 
 
-def upsert_gccs(db) -> dict[str, int]:
+def upsert_gccs() -> dict[str, int]:
     rows = []
     for r in read_csv("gccs.csv"):
         rows.append({
@@ -45,18 +45,30 @@ def upsert_gccs(db) -> dict[str, int]:
             "is_verified_gcc": r["is_verified_gcc"].strip().lower() == "true",
             "verified_source": r["verified_source"] or None,
         })
-    db.table("gccs").upsert(rows, on_conflict="name").execute()
-    saved = db.table("gccs").select("id,name").execute().data
-    return {g["name"]: g["id"] for g in saved}
+    # Same company again -> update the row instead of a duplicate (name is unique).
+    for r in rows:
+        db.execute("""
+            insert into gccs (name, parent_company, hq_country, industry, india_cities,
+                              website, is_verified_gcc, verified_source)
+            values (%(name)s, %(parent_company)s, %(hq_country)s, %(industry)s, %(india_cities)s,
+                    %(website)s, %(is_verified_gcc)s, %(verified_source)s)
+            on conflict (name) do update set
+                parent_company  = excluded.parent_company,
+                hq_country      = excluded.hq_country,
+                industry        = excluded.industry,
+                india_cities    = excluded.india_cities,
+                website         = excluded.website,
+                is_verified_gcc = excluded.is_verified_gcc,
+                verified_source = excluded.verified_source
+        """, r)
+    return {g["name"]: g["id"] for g in db.query("select id, name from gccs", write=True)}
 
 
 def main() -> None:
-    db = get_client(write=True)
-
-    gcc_ids = upsert_gccs(db)
+    gcc_ids = upsert_gccs()
     print(f"gccs: {len(gcc_ids)} companies in the table\n")
 
-    existing = db.table("articles").select("url,content_hash").execute().data
+    existing = db.query("select url, content_hash from articles", write=True)
     seen_urls = {a["url"] for a in existing}
     seen_hashes = {a["content_hash"] for a in existing}
 
@@ -80,15 +92,12 @@ def main() -> None:
                 elif art.content_hash in seen_hashes:
                     entry.update(status="skipped", note="same text already saved from another URL")
                 else:
-                    db.table("articles").insert({
-                        "gcc_id": gcc_ids[company],
-                        "url": url,
-                        "title": art.title,
-                        "publisher": row["publisher"] or None,
-                        "published_at": published,
-                        "content": art.content,
-                        "content_hash": art.content_hash,
-                    }).execute()
+                    db.execute("""
+                        insert into articles (gcc_id, url, title, publisher, published_at,
+                                              content, content_hash)
+                        values (%s, %s, %s, %s, %s, %s, %s)
+                    """, (gcc_ids[company], url, art.title, row["publisher"] or None,
+                          published, art.content, art.content_hash))
                     seen_urls.add(url)
                     seen_hashes.add(art.content_hash)
                     entry.update(status="saved")

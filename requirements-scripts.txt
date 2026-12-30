@@ -4,3 +4,6 @@
 requests==2.34.2
 beautifulsoup4==4.15.0
 python-dateutil==2.9.0.post0
+# Only for the one-off move off Supabase (migrate_to_neon.py, verify_migration.py),
+# which reads the old Supabase project. The app itself no longer uses it.
+supabase==2.32.0

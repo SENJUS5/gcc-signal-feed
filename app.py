@@ -4,7 +4,8 @@ app.py: GCC Signal Feed (Streamlit).
 Sales view: every GCC change in India as one event card, with strength, sources and a
 suggested next action. Job seeker view comes in Step 5.
 
-Reads Supabase with the anon (read-only) key: from .env locally, st.secrets when deployed.
+Reads Neon (Postgres) with the read-only role: NEON_READONLY_URL, from .env locally and
+st.secrets when deployed. That role is granted SELECT only, so the site cannot change data.
 Run:  streamlit run app.py
 """
 
@@ -17,9 +18,8 @@ import pandas as pd
 import streamlit as st
 import voyageai
 from dotenv import load_dotenv
-from supabase import create_client
 
-from lib import gemini
+from lib import db, gemini
 from lib.ask import NOT_FOUND, ask
 from lib.company_check import (CLOSED_MEANING, MEANING, closed_on, direction, find_company,
                                not_verified_note, parent_line,
@@ -40,10 +40,10 @@ def _secret(name: str) -> str | None:
         return os.environ.get(name)
 
 
-# The Ask box's helpers (lib/embed.py, lib/gemini.py) read keys from the environment.
-# On Streamlit Cloud the keys live in st.secrets, so copy just these over.
-# The Supabase service key is never used by the website.
-for _key in ("VOYAGE_API_KEY", "GEMINI_API_KEY", "GEMINI_MODEL"):
+# lib/db.py and the Ask box's helpers (lib/embed.py, lib/gemini.py) read these from the
+# environment. On Streamlit Cloud they live in st.secrets, so copy just these over.
+# NEON_DATABASE_URL (the owner role, which can write) is never used by the website.
+for _key in ("NEON_READONLY_URL", "VOYAGE_API_KEY", "GEMINI_API_KEY", "GEMINI_MODEL"):
     if not os.environ.get(_key) and _secret(_key):
         os.environ[_key] = _secret(_key)
 
@@ -133,45 +133,41 @@ div[data-testid="stMetricValue"] {font-size: 1.6rem; font-weight: 650;}
 # ---------------------------------------------------------------------------
 # Data
 # ---------------------------------------------------------------------------
-def _db():
-    return create_client(_secret("SUPABASE_URL"), _secret("SUPABASE_ANON_KEY"))
-
-
 @st.cache_data(ttl=600, show_spinner=False)
 def load_signals() -> list[dict]:
-    rows = (_db().table("signals")
-              .select("signal_type,city,signal_date,summary,strength,headcount,evidence,"
-                      "gccs(id,name),articles(url,title,publisher,published_at)")
-              .execute().data)
-    return [{
-        "company": r["gccs"]["name"], "gcc_id": r["gccs"]["id"],
-        "signal_type": r["signal_type"], "city": r["city"], "signal_date": r["signal_date"],
-        "summary": r["summary"], "strength": r["strength"], "headcount": r["headcount"],
-        "evidence": r["evidence"], "url": r["articles"]["url"], "title": r["articles"]["title"],
-        "publisher": r["articles"]["publisher"], "published_at": r["articles"]["published_at"],
-    } for r in rows]
+    """One row per signal, already joined to its company and its source article."""
+    return db.query("""
+        select g.name as company, g.id as gcc_id,
+               s.signal_type, s.city, s.signal_date, s.summary, s.strength,
+               s.headcount, s.evidence,
+               a.url, a.title, a.publisher, a.published_at
+        from signals s
+        join gccs g     on g.id = s.gcc_id
+        join articles a on a.id = s.article_id
+    """)
 
 
 @st.cache_data(ttl=600, show_spinner=False)
 def load_gccs() -> list[dict]:
-    return (_db().table("gccs")
-              .select("id,name,parent_company,hq_country,industry,india_cities,is_verified_gcc,verified_source")
-              .order("name").execute().data)
+    return db.query("""
+        select id, name, parent_company, hq_country, industry, india_cities,
+               is_verified_gcc, verified_source
+        from gccs
+        order by name
+    """)
 
 
 @st.cache_data(ttl=600, show_spinner=False)
 def load_articles() -> list[dict]:
-    return (_db().table("articles")
-              .select("gcc_id,url,title,publisher,published_at,content").execute().data)
+    return db.query("select gcc_id, url, title, publisher, published_at, content from articles")
 
 
 @st.cache_data(ttl=600, show_spinner=False)
 def load_coverage() -> dict:
-    db = _db()
-    return {
-        "companies": db.table("gccs").select("id", count="exact").limit(1).execute().count,
-        "articles": db.table("articles").select("id", count="exact").limit(1).execute().count,
-    }
+    return db.query("""
+        select (select count(*) from gccs)     as companies,
+               (select count(*) from articles) as articles
+    """)[0]
 
 
 # ---------------------------------------------------------------------------
@@ -420,7 +416,7 @@ EXAMPLE_QUESTIONS = [
 def cached_answer(question: str) -> dict:
     """Same question (after tidying) -> same answer, without spending free-tier quota.
     Errors aren't cached, so a quota failure is retried next time."""
-    return ask(_db(), question)
+    return ask(question)
 
 
 def _set_question(q: str) -> None:
@@ -484,6 +480,8 @@ def ask_view() -> None:
         except voyageai.error.RateLimitError:
             st.info("Lots of questions right now (the free search tier allows a few per minute). "
                     "Please wait a minute and ask again.")
+        except db.DatabaseUnavailable:
+            raise                      # handled at the bottom of the page, with its own message
         except Exception:
             st.warning("Sorry, something went wrong while answering. Please try again in a minute.")
 
@@ -537,11 +535,18 @@ view = st.segmented_control("View", ["Sales view", "Job seeker view", "Ask", "Pr
                             default="Sales view",
                             label_visibility="collapsed")
 
-if view == "Job seeker view":
-    job_seeker_view()
-elif view == "Ask":
-    ask_view()
-elif view == "Providers":
-    providers_view()
-else:
-    sales_view()
+try:
+    if view == "Job seeker view":
+        job_seeker_view()
+    elif view == "Ask":
+        ask_view()
+    elif view == "Providers":
+        providers_view()
+    else:
+        sales_view()
+except db.DatabaseUnavailable:
+    # Free Neon databases sleep when idle; lib/db.py already retried a few times.
+    # Show one plain line instead of a red traceback.
+    st.warning("Can't reach the news database right now. It may be waking up \u2014 "
+               "please refresh the page in a few seconds.")
+    st.caption("If it keeps happening, the database connection needs checking.")

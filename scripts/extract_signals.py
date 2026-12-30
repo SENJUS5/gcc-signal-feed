@@ -29,8 +29,7 @@ from pydantic import BaseModel, Field
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from lib import gemini                                                     # noqa: E402
-from lib.db import get_client                                              # noqa: E402
+from lib import db, gemini                                                 # noqa: E402
 from lib.textcheck import evidence_found                                    # noqa: E402
 from lib.prompts import EXTRACTION_PROMPT, SIGNAL_TYPES, STRENGTH_RUBRIC   # noqa: E402
 
@@ -115,8 +114,8 @@ def call_gemini(prompt: str) -> tuple[Extraction, str]:
     return parsed, model
 
 
-def process_article(db, art: dict) -> tuple[int, int]:
-    company = art["gccs"]["name"]
+def process_article(art: dict) -> tuple[int, int]:
+    company = art["company"]
     prompt = EXTRACTION_PROMPT.format(
         company=company, url=art["url"], published_at=art["published_at"] or "unknown",
         signal_types=SIGNAL_TYPES, rubric=STRENGTH_RUBRIC, content=art["content"],
@@ -168,27 +167,36 @@ def process_article(db, art: dict) -> tuple[int, int]:
             "extracted_by": model,
         })
 
-    if rows:
-        db.table("signals").upsert(
-            rows, on_conflict="article_id,gcc_id,signal_type", ignore_duplicates=True
-        ).execute()
-    db.table("articles").update(update).eq("id", art["id"]).execute()
+    for r in rows:
+        # The same article read twice must not create the signal twice.
+        db.execute("""
+            insert into signals (gcc_id, article_id, signal_type, city, signal_date, summary,
+                                 strength, headcount, evidence, extracted_by)
+            values (%(gcc_id)s, %(article_id)s, %(signal_type)s, %(city)s, %(signal_date)s,
+                    %(summary)s, %(strength)s, %(headcount)s, %(evidence)s, %(extracted_by)s)
+            on conflict (article_id, gcc_id, signal_type) do nothing
+        """, r)
+
+    sets = ", ".join(f"{col} = %({col})s" for col in update)
+    db.execute(f"update articles set {sets} where id = %(id)s", {**update, "id": art["id"]})
     return len(rows), dropped
 
 
 def main() -> None:
-    db = get_client(write=True)
-
-    todo = (db.table("articles")
-              .select("id,gcc_id,url,published_at,content,gccs(name)")
-              .is_("processed_at", "null").order("id").execute().data)
+    todo = db.query("""
+        select a.id, a.gcc_id, a.url, a.published_at, a.content, g.name as company
+        from articles a
+        join gccs g on g.id = a.gcc_id
+        where a.processed_at is null
+        order by a.id
+    """, write=True)
     print(f"Models (in order): {', '.join(gemini.models())}. Articles to process: {len(todo)}\n")
 
     kept_total = dropped_total = failed = 0
     for i, art in enumerate(todo, 1):
-        name = art["gccs"]["name"]
+        name = art["company"]
         try:
-            kept, dropped = process_article(db, art)
+            kept, dropped = process_article(art)
             kept_total += kept
             dropped_total += dropped
             print(f"[{i:2}/{len(todo)}] {name:30} kept {kept}, dropped {dropped}")
@@ -197,7 +205,8 @@ def main() -> None:
             break
         except Exception as e:
             failed += 1
-            db.table("articles").update({"extract_error": str(e)[:500]}).eq("id", art["id"]).execute()
+            db.execute("update articles set extract_error = %s where id = %s",
+                       (str(e)[:500], art["id"]))
             print(f"[{i:2}/{len(todo)}] {name:30} FAILED: {str(e)[:120]}")
         if i < len(todo):
             time.sleep(PAUSE_BETWEEN_ARTICLES)

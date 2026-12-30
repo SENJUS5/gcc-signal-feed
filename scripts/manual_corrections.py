@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from lib.db import get_client   # noqa: E402
+from lib import db   # noqa: E402
 
 # (company, signal_type, evidence starts with, reason)
 DELETE = [
@@ -34,23 +34,26 @@ REWRITE_SUMMARY = [
 ]
 
 
-def _find(db, company: str, signal_type: str, evidence_start: str) -> list[dict]:
-    rows = (db.table("signals").select("id,summary,evidence,gccs!inner(name)")
-              .eq("gccs.name", company).eq("signal_type", signal_type).execute().data)
+def _find(company: str, signal_type: str, evidence_start: str) -> list[dict]:
+    rows = db.query("""
+        select s.id, s.summary, s.evidence
+        from signals s
+        join gccs g on g.id = s.gcc_id
+        where g.name = %s and s.signal_type = %s
+    """, (company, signal_type), write=True)
     return [r for r in rows if (r["evidence"] or "").startswith(evidence_start)]
 
 
 def main() -> None:
-    db = get_client(write=True)
     for company, stype, ev, reason in DELETE:
-        for r in _find(db, company, stype, ev):
-            db.table("signals").delete().eq("id", r["id"]).execute()
+        for r in _find(company, stype, ev):
+            db.execute("delete from signals where id = %s", (r["id"],))
             print(f"deleted  #{r['id']} {company} {stype}: {reason}")
 
     for company, stype, ev, new, reason in REWRITE_SUMMARY:
-        for r in _find(db, company, stype, ev):
+        for r in _find(company, stype, ev):
             if r["summary"] != new:
-                db.table("signals").update({"summary": new}).eq("id", r["id"]).execute()
+                db.execute("update signals set summary = %s where id = %s", (new, r["id"]))
                 print(f"rewrote  #{r['id']} {company} {stype}\n   was: {r['summary']}\n   now: {new}")
     print("done")
 

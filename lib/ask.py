@@ -20,7 +20,7 @@ import re
 
 from pydantic import BaseModel
 
-from lib import gemini
+from lib import db, gemini
 from lib.embed import embed_query
 from lib.events import CITY_NAMES
 from lib.textcheck import numbers_in, sentence_around
@@ -68,12 +68,13 @@ class Answer(BaseModel):
     points: list[Point]
 
 
-def search(db, question: str, k: int = TOP_K) -> list[dict]:
-    rows = db.rpc("article_hybrid_search", {
-        "query_text": question,
-        "query_embedding": embed_query(question),
-        "match_count": k,
-    }).execute().data
+def search(question: str, k: int = TOP_K) -> list[dict]:
+    """Hybrid search runs inside Postgres (sql/neon/02_search_fns.sql). The embedding is a
+    list of 1024 floats, so it goes in as text and is cast to vector."""
+    rows = db.query(
+        "select * from article_hybrid_search(%s, %s::vector, %s)",
+        (question, str(embed_query(question)), k),
+    )
     return [{**r, "n": i} for i, r in enumerate(rows, 1)]
 
 
@@ -136,9 +137,9 @@ def check_points(points: list[Point], articles: dict[int, dict]) -> tuple[list[d
     return list(kept.values()), dropped
 
 
-def ask(db, question: str) -> dict:
+def ask(question: str) -> dict:
     """Returns {found, points, cited, dropped, sources, model}. Raises gemini.GeminiUnavailable."""
-    articles = search(db, question)
+    articles = search(question)
     sources = [{k: a[k] for k in ("n", "url", "title", "publisher", "published_at")} for a in articles]
     not_found = {"found": False, "points": [], "cited": [], "dropped": [], "sources": sources, "model": None}
     if not articles:
@@ -148,7 +149,7 @@ def ask(db, question: str) -> dict:
     resp, model = gemini.generate(prompt, schema=Answer, waits=[], timeout_s=20)
     result = resp.parsed if isinstance(resp.parsed, Answer) else Answer.model_validate_json(resp.text)
 
-    names = {g["id"]: g["name"] for g in db.table("gccs").select("id,name").execute().data}
+    names = {g["id"]: g["name"] for g in db.query("select id, name from gccs")}
     # Headline + body: Gemini sees both, so a quote from the headline is a real quote too.
     by_number = {a["n"]: {"content": f"{a['title'] or ''}. {a['content']}", "company": names.get(a["gcc_id"], "")}
                  for a in articles}
