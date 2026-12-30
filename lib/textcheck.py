@@ -1,9 +1,24 @@
 """
 textcheck.py: "is this quote really in the article?" checks, shared by signal extraction
 and the Ask box. The AI must copy an exact phrase; code confirms it, never the model.
+
+It also holds NOT_CONFIRMED, the one definition of "the source is reporting this, the
+company has not confirmed it". scripts/rescore.py uses it to cap a signal's strength;
+the Ask box uses it to label a statement. Same words, same meaning, one place.
 """
 
 import re
+
+# "Business Standard reported, citing people familiar with the matter" -> not confirmed.
+NOT_CONFIRMED = re.compile(r"\bsources?\b|people familiar|\breported\b|social media|\bclaimed\b", re.I)
+NOT_CONFIRMED_LABEL = "Reported, not confirmed by the company."
+
+
+def reported_not_confirmed(sentence: str | None) -> bool:
+    """True when the sentence that proves a statement is attributed reporting, not the
+    company speaking. Checked on the FULL sentence, not just the quoted fragment: the
+    attribution usually sits outside the part the model chose to quote."""
+    return bool(sentence and NOT_CONFIRMED.search(sentence))
 
 
 def normalise(text: str) -> str:

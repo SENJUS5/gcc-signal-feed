@@ -10,14 +10,16 @@
           "citations": [
             1
           ],
-          "quote": "JLL has opened a new 1.2 lakh sq ft Global Capability Centre (GCC) in Hyderabad’s Financial District and plans to hire around 1,600 professionals"
+          "quote": "JLL has opened a new 1.2 lakh sq ft Global Capability Centre (GCC) in Hyderabad’s Financial District and plans to hire around 1,600 professionals",
+          "unconfirmed": false
         },
         {
           "text": "DoorDash will create 3,000 jobs in Hyderabad through its global technology hub.",
           "citations": [
             3
           ],
-          "quote": "DoorDash will create 3,000 jobs in India over the next two years through a global technology hub it opened in Hyderabad, Telangana, the state government said."
+          "quote": "DoorDash will create 3,000 jobs in India over the next two years through a global technology hub it opened in Hyderabad, Telangana, the state government said.",
+          "unconfirmed": false
         }
       ],
       "cited": [
@@ -80,21 +82,24 @@
           "citations": [
             1
           ],
-          "quote": "Design and engineering software major Autodesk has inaugurated a new office in Pune, marking a fresh investment in one of the company’s key engineering and technology centres in India."
+          "quote": "Design and engineering software major Autodesk has inaugurated a new office in Pune, marking a fresh investment in one of the company’s key engineering and technology centres in India.",
+          "unconfirmed": false
         },
         {
           "text": "Litmos opened a new office in Pune as a strategic investment to build an engineering community.",
           "citations": [
             2
           ],
-          "quote": "Litmos, a global learning acceleration platform, has marked an important milestone with the opening of its new office in Pune, India."
+          "quote": "Litmos, a global learning acceleration platform, has marked an important milestone with the opening of its new office in Pune, India.",
+          "unconfirmed": false
         },
         {
           "text": "thyssenkrupp Automotive Technology inaugurated a new Global Capability Center in Pune.",
           "citations": [
             5
           ],
-          "quote": "thyssenkrupp Automotive Technology has officially inaugurated its new Global Capability Center (GCC) in Pune, India, marking the next step in the expansion of its global research and development network."
+          "quote": "thyssenkrupp Automotive Technology has officially inaugurated its new Global Capability Center (GCC) in Pune, India, marking the next step in the expansion of its global research and development network.",
+          "unconfirmed": false
         }
       ],
       "cited": [
@@ -153,14 +158,16 @@
           "citations": [
             1
           ],
-          "quote": "The job losses span PayPal’s three India centres in Chennai, Bengaluru and Hyderabad"
+          "quote": "The job losses span PayPal’s three India centres in Chennai, Bengaluru and Hyderabad",
+          "unconfirmed": false
         },
         {
           "text": "Visa implemented layoffs that impacted employees at its technology center in Bengaluru.",
           "citations": [
             2
           ],
-          "quote": "around 500 employees at Visa's technology centre in Bengaluru were laid off as part of the restructuring"
+          "quote": "around 500 employees at Visa's technology centre in Bengaluru were laid off as part of the restructuring",
+          "unconfirmed": true
         }
       ],
       "cited": [

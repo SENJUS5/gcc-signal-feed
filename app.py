@@ -21,6 +21,7 @@ from dotenv import load_dotenv
 
 from lib import db
 from lib.ask import NOT_FOUND, ask, normalise, saved_answer
+from lib.textcheck import NOT_CONFIRMED_LABEL
 from lib.company_check import (CLOSED_MEANING, MEANING, closed_on, direction, find_company,
                                not_verified_note, parent_line,
                                people_lines)
@@ -121,6 +122,9 @@ div[data-testid="stMetricValue"] {font-size: 1.6rem; font-weight: 650;}
     background: #E6F1FB; border-radius: 4px; padding: 0 0.3rem; margin-left: 0.15rem;
     text-decoration: none; vertical-align: 2px;}
 .notfound {font-size: 1rem; color: #5B6472;}
+.unconf {display: inline-block; background: #FDF1E4; color: #B45309; font-size: 0.72rem;
+    font-weight: 600; padding: 0.05rem 0.4rem; border-radius: 4px; margin-left: 0.3rem;
+    vertical-align: 1px;}
 .savedtag {display: inline-block; background: #EEF0FD; color: #4338CA; font-size: 0.7rem;
     font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; padding: 0.12rem 0.5rem;
     border-radius: 4px; margin-bottom: 0.6rem;}
@@ -464,7 +468,12 @@ def render_answer(result: dict, saved: bool = False) -> None:
             def chips(nums):
                 return "".join(f'<a class="cite" href="{esc(sources[n]["url"])}" target="_blank">{n}</a>'
                                for n in nums)
-            items = "".join(f"<li>{esc(p['text'])} {chips(p['citations'])}</li>" for p in result["points"])
+            def tag(p):
+                # The source sentence was attributed reporting, not the company speaking.
+                return (f'<span class="unconf">{esc(NOT_CONFIRMED_LABEL)}</span>'
+                        if p.get("unconfirmed") else "")
+            items = "".join(f"<li>{esc(p['text'])} {chips(p['citations'])}{tag(p)}</li>"
+                            for p in result["points"])
             st.markdown(f'<div class="answer"><ul>{items}</ul></div>', unsafe_allow_html=True)
         else:
             st.markdown(f'<div class="notfound">{esc(NOT_FOUND)} The articles below were the '

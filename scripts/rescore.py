@@ -26,11 +26,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from lib import db   # noqa: E402
+from lib import db                            # noqa: E402
+from lib.textcheck import NOT_CONFIRMED       # noqa: E402  (same rule the Ask box labels with)
 
 LOG = ROOT / "data" / "rescore_log.csv"
 
-NOT_CONFIRMED = re.compile(r"\bsources?\b|people familiar|\breported\b|social media|\bclaimed\b", re.I)
 GLOBAL_ONLY = re.compile(r"\bglobally\b|global workforce|global restructuring", re.I)
 UNVERIFIED = re.compile(r"social media|\bunverified\b|\bclaim(s|ed)?\b|\brumou?rs?\b|reddit", re.I)
 

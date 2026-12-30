@@ -12,6 +12,9 @@ Flow:
        - the statement must name the company that article is about
        - every city and number in the statement must appear in the quote's sentence
          (stops "has an office in Bengaluru" turning into "cut jobs in Bengaluru")
+       - a statement whose source sentence is attributed reporting ("sources said",
+         "people familiar", "reported") is kept but marked unconfirmed, so the page can
+         say so. The same NOT_CONFIRMED rule caps strength in scripts/rescore.py.
        - statements about the same company are merged
      Statements that fail are dropped. Nothing left -> "Not found in our tracked news."
 
@@ -34,7 +37,7 @@ from pydantic import BaseModel
 from lib import db, gemini
 from lib.embed import embed_query
 from lib.events import CITY_NAMES
-from lib.textcheck import numbers_in, sentence_around
+from lib.textcheck import numbers_in, reported_not_confirmed, sentence_around
 
 TOP_K = 5
 MAX_ARTICLE_CHARS = 3500      # per article sent to Gemini: keeps the prompt small for the free tier
@@ -116,6 +119,10 @@ def check_points(points: list[Point], articles: dict[int, dict]) -> tuple[list[d
     A statement is kept only if its quote is really in a cited article, it names that
     article's company, and every city and number it states appears in the quote's sentence.
     Statements about the same company are merged into one line.
+
+    A kept statement also carries "unconfirmed": True when the FULL source sentence is
+    attributed reporting rather than the company speaking. The quote alone is not enough
+    to judge that: a model tends to quote the claim and leave "sources said" outside it.
     """
     kept: dict[str, dict] = {}
     dropped = []
@@ -144,11 +151,14 @@ def check_points(points: list[Point], articles: dict[int, dict]) -> tuple[list[d
             dropped.append({"text": text, "reason": reason})
         elif company in kept:                                     # same company again: add its sources
             kept[company]["citations"] = sorted(set(kept[company]["citations"]) | set(cites))
+            # If any of a company's sources is attributed reporting, the merged line says so.
+            kept[company]["unconfirmed"] |= reported_not_confirmed(sentence)
         else:
             # Restore the company's own spelling ("Jll" -> "JLL", "Doordash" -> "DoorDash").
             proper = company.split("(")[0].split()[0]
             text = re.sub(rf"\b{re.escape(_company_key(company))}\b", proper, text, flags=re.I)
-            kept[company] = {"text": text, "citations": cites, "quote": p.quote}
+            kept[company] = {"text": text, "citations": cites, "quote": p.quote,
+                             "unconfirmed": reported_not_confirmed(sentence)}
     return list(kept.values()), dropped
 
 
